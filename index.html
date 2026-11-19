@@ -10232,6 +10232,21 @@ function handleXlsx(file){
         const _u=importUBase+newRes.length;
         newRes.push({id,name:n,care:v.care,sched:sched,bathSched:bathSched,serviceType:serviceTypeFallback,_u});
       });
+      // Excelの対象月（例：令和 8 年 11 月分）を読み、表示中の月と違えば確認する
+      // ※ sched は月の区別がないため、別の月を取り込むと今月の「本日の利用者」が変わる
+      var fileYm='';
+      for(var hi=0;hi<6&&hi<data.length;hi++){
+        var hs=(data[hi]||[]).map(function(x){return x==null?'':String(x);}).join(' ');
+        var hm=hs.match(/令和\s*(\d+)\s*年\s*(\d{1,2})\s*月/);
+        if(hm){ fileYm=(2018+parseInt(hm[1],10))+'-'+pad(parseInt(hm[2],10)); break; }
+      }
+      var curYm=curDate.getFullYear()+'-'+pad(curDate.getMonth()+1);
+      if(newRes.length>0&&fileYm&&fileYm!==curYm){
+        if(!confirm('このExcelは '+fileYm.replace('-','年')+'月分 です。\n表示中は '+curYm.replace('-','年')+'月 です。\n\n予定は月ごとに分かれていないため、取り込むと今の「本日の利用者」が '+fileYm.replace('-','年')+'月の予定に変わります。\n続けますか？')){
+          msg.textContent='取込を中止しました';
+          return;
+        }
+      }
       if(newRes.length>0){
         // 既存メンバーを保持しつつ sched を更新、予定表にない人は sched を全0にする
         const existingResidents = db.residents || [];
@@ -10258,10 +10273,33 @@ function handleXlsx(file){
         });
         saveDB();
         const dailyMsg=dailyCount>0?'（常時利用者'+dailyCount+'名含む）':'';
+        // ---- 取込結果の点検（Excelの内容とアプリの状態を照合して知らせる。データは変更しない）----
+        const _ns=function(x){return String(x||'').replace(/[\s\u3000]+/g,'');};
+        const warns=[];
+        const exNames=new Set(newRes.map(function(r){return normalizeResidentName(r.name);}));
+        newRes.forEach(function(nr){
+          const rowInfo=byName[nr.name]||{};
+          const exInp=!!(rowInfo.otomari&&String(rowInfo.otomari[3]||'').trim().length>0);
+          const appInp=getResidentClassification(nr.name)==='inpatient';
+          if(exInp!==appInp) warns.push('区分が違います：'+nr.name+'（Excel＝'+(exInp?'入所（●あり）':'通所のみ')+'／アプリ＝'+(appInp?'入所':'通所')+'）→ 設定の利用者区分を確認');
+          const dup=(db.residents||[]).filter(function(r){return normalizeResidentName(r.name)!==normalizeResidentName(nr.name)&&_ns(r.name)===_ns(nr.name);});
+          dup.forEach(function(r){warns.push('同じ人が別名で登録されています：「'+nr.name+'」と「'+r.name+'」（スペースの違い）→ 予定が二重に出ます');});
+        });
+        (db.residents||[]).forEach(function(r){
+          if(exNames.has(normalizeResidentName(r.name))) return;
+          if(newRes.some(function(nr){return _ns(nr.name)===_ns(r.name);})) return;
+          const inp=getResidentClassification(r.name)==='inpatient';
+          warns.push('Excelにいない人：'+r.name+(inp?'（入所＝毎日表示）':'（通所＝予定は取込み前のまま）'));
+        });
+        const dayOnly=newRes.filter(function(nr){
+          return getResidentClassification(nr.name)!=='inpatient';
+        }).map(function(nr){return escapeHtml(nr.name)+' '+nr.sched.filter(function(v){return v===1;}).length+'日';}).join('、');
         msg.innerHTML='<span style="color:var(--green);font-weight:700;">✔ '+newRes.length+'名の予定を読み込みました'+dailyMsg+'</span>'
-          +'<br><span style="font-size:13px;color:#888;">区分: '+cats.join(' / ')+' | 常時: '+dailyCount+'名</span>';
+          +'<br><span style="font-size:13px;color:#888;">'+(fileYm?(fileYm.replace('-','年')+'月分 | '):'')+'区分: '+cats.join(' / ')+' | 常時: '+dailyCount+'名</span>'
+          +(dayOnly?'<br><span style="font-size:13px;color:#555;">通所の予定日数：'+dayOnly+'</span>':'')
+          +(warns.length?'<div style="margin-top:8px;padding:8px;background:#FFF4E5;border:1px solid #F0B060;border-radius:6px;font-size:13px;color:#8A4B00;text-align:left;"><b>確認してください</b><br>'+warns.map(function(w){return '・'+escapeHtml(w);}).join('<br>')+'</div>':'');
         renderMain();
-        setTimeout(function(){closeOv('ovUpload');},2000);
+        if(!warns.length) setTimeout(function(){closeOv('ovUpload');},2000);
       } else {
         msg.innerHTML='<span style="color:var(--red);">利用者データが見つかりませんでした</span>'
           +'<br><span style="font-size:13px;color:#888;">検出された区分: '+cats.join(' / ')+'</span>';
