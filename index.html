@@ -11913,9 +11913,6 @@ function buildPrintPages(sel, dateKey){
       ||'<tr><td colspan="3" style="text-align:center;color:#999;">記録なし</td></tr>';
     const rec=getRec(name,dkUse);
     const dayText=rec.day||'';
-    let nxt='—';
-    const rr=(db.residents||[]).find(x=>normalizeResidentName(x.name)===normalizeResidentName(name));
-    if(rr){const dNum=d.getDate();for(let dd=dNum;dd<(rr.sched||[]).length;dd++){if(rr.sched[dd]===1){const nd=new Date(d.getFullYear(),d.getMonth(),dd+1);nxt=(nd.getMonth()+1)+'月'+nd.getDate()+'日（'+days[nd.getDay()]+'）';break;}}}
     const isLast=pidx===sel.length-1;
     let photos=[];
     if(isPhotoOnDayPanel()){
@@ -11936,7 +11933,6 @@ function buildPrintPages(sel, dateKey){
       +'<table><thead><tr><th class="col-time">時間</th><th class="col-cat">項目</th><th class="col-body">内容</th></tr></thead><tbody>'+trs+'</tbody></table>'
       +'<div class="biko"><div class="biko-label">1日の様子</div><div class="biko-body">'+escapeHtml(dayText)+'</div></div>'
       +photosHtml
-      +'<div class="next">次回利用予定日　'+nxt+'</div>'
       +'</div>';
   });
   return pages;
