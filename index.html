@@ -1689,7 +1689,7 @@ const REC = {
 const N_RECORD_COLS = 57;
 
 /** デプロイのたびに上げる（設定→データ管理の「アプリ情報」で表示） */
-const APP_VERSION='1.7.20';
+const APP_VERSION='1.7.21';
 /** pull取得・ローカル整理の記録保持日数（同期） */
 const KAIGO_PULL_LIMIT_DAYS=14;
 /** 運営指導用：印刷時に「記録が失われた期間」の注記（後から追加・修正可） */
@@ -7531,7 +7531,7 @@ function buildCarePanel(){
   const careOpts=(S.careItems||[]).map(o=>`<div class="chip" onclick="toggleChip(this,'${o}')">${o}</div>`).join('');
   const histRow=(c)=>`<div class="hist-item">
     <div class="hist-time">${recDayLabel(c._dk)} ${normalizeTimeText(c.time)}${lwSentBadgeHtml(c)}</div>
-    <div class="hist-content">${c.content||''}</div>
+    <div class="hist-content">${c.content||''}${c.staff?` / ${c.staff}`:''}</div>
     <button class="hist-edit" onclick="editCare('${c._dk}',${c._i})">編集</button>
     <button class="hist-del" onclick="delCare('${c._dk}',${c._i})">削除</button>
   </div>`;
@@ -7549,6 +7549,7 @@ function buildCarePanel(){
     <div class="panel-sec" id="careForm">
       <h3 style="display:flex;align-items:center;gap:8px;">ケア記録入力<span id="careEditModeLabel" style="display:none;color:var(--red);font-size:inherit;font-weight:700;">今日--:--の履歴編集中</span></h3>
       <div class="fg"><label>時刻</label><input type="time" id="caTime" value="${nowTime()}"></div>
+      <div class="fg"><label>担当者 <span style="color:var(--red)">*</span></label><select id="caStaff">${buildStaffOpts('')}</select></div>
       <div class="fg"><label>内容選択</label><div id="careChips" style="display:flex;flex-wrap:wrap;gap:4px;">${careOpts}</div></div>
       <div class="fg">
         <label>内容（手入力）</label>
@@ -7671,6 +7672,14 @@ function editCare(dkStr,idx){
   const c=getRec(curRes,dkStr).care[idx];
   document.getElementById('caTime').value=normalizeTimeText(c.time)||'';
   document.getElementById('caContent').value=c.content||'';
+  buildStaffSelect('caStaff', c.staff||'');
+  const caStaffSel=document.getElementById('caStaff');
+  if(caStaffSel&&c.staff&&![...caStaffSel.options].some(o=>o.text===c.staff)){
+    const opt=document.createElement('option');
+    opt.textContent=c.staff;
+    opt.selected=true;
+    caStaffSel.appendChild(opt);
+  }
   const fw=document.getElementById('caForwardChip');
   if(fw) fw.classList.toggle('selected', !!c.forwardToNotes);
   document.querySelectorAll('#careChips .chip').forEach(el=>{
@@ -7687,10 +7696,15 @@ function editCare(dkStr,idx){
 }
 function saveCare(){
   const time=normalizeTimeText(document.getElementById('caTime').value)||nowTime();
-  const staff='';
+  const staff=String((document.getElementById('caStaff')||{}).value||'').trim();
   const content=document.getElementById('caContent').value.trim();
   const forwardToNotes=!!document.getElementById('caForwardChip')?.classList.contains('selected');
   const shareToLw=!!document.getElementById('caLwChip')?.classList.contains('selected');
+  if(!staff){
+    const hasStaff=((db.settings||{}).staffList||[]).some(s=>String(s||'').trim());
+    alert(hasStaff?'担当者を選択してください':'担当者が未登録です。設定の「スタッフ」に追加してください');
+    return;
+  }
   if(!content){ alert('内容を入力してください'); return; }
   let lwTarget=null;
   if(_editCare){
