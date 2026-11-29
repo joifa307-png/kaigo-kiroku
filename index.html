@@ -7611,7 +7611,7 @@ function isLwFetchNetworkError(e){
 }
 
 /** LINE WORKS Bot でケア・申送りを在庫管理GAS（action: kaigo_lw）経由で送信 */
-async function sendLwCareMessage(content, residentName, time){
+async function sendLwCareMessage(content, residentName, time, writer){
   const url=zaikoGasUrl();
   if(!url){
     alert('LINEWORKS送信には「設定 › 在庫管理GAS URL」が必要です。\n（介護記録の同期GAS URLとは別です）');
@@ -7623,6 +7623,7 @@ async function sendLwCareMessage(content, residentName, time){
     unit:     FAC ? FAC.storageKey : 'kaigo_nishi',
     resident: residentName || '',
     time:     time || '',
+    writer:   String(writer||'').trim(),
     content:  String(content||'').trim()
   };
   try{
@@ -7738,7 +7739,7 @@ function saveCare(){
   saveDB(); showSavedToast();
   if(shareToLw&&lwTarget){
     markRecordLwSent(lwTarget);
-    sendLwCareMessage(content,curRes,time).then(ok=>{
+    sendLwCareMessage(content,curRes,time,staff).then(ok=>{
       if(!ok) clearRecordLwSent(lwTarget);
       refreshPanel('care');
       goBack();
@@ -8269,7 +8270,7 @@ function saveNote(){
   saveDB(); showSavedToast();
   if(shareToLw&&lwTarget){
     markRecordLwSent(lwTarget);
-    sendLwCareMessage(content,curRes,time).then(ok=>{
+    sendLwCareMessage(content,curRes,time,writer).then(ok=>{
       if(!ok) clearRecordLwSent(lwTarget);
       refreshPanel('notes');
     });
